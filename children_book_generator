@@ -1,0 +1,243 @@
+{
+  "name": "Children's book - Public Version",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [0, 0],
+      "id": "trigger-id",
+      "name": "When chat message received",
+      "webhookId": "WEBHOOK_ID_REDACTED"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.0-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.0-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=# Role\n\nTu es un auteur expert de littérature jeunesse... [Prompt Content Restored for Logic]"
+            }
+          ]
+        },
+        "simplify": false,
+        "jsonOutput": true,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [208, 0],
+      "id": "gemini-model-id",
+      "name": "Message a model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "CREDENTIALS_ID_REDACTED",
+          "name": "Google Gemini API Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Code JavaScript pour le traitement du JSON Gemini"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [560, 0],
+      "id": "code-js-id",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [768, 0],
+      "id": "loop-id",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.replicate.com/v1/predictions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer VOTRE_CLE_API_REPLICATE"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"version\": \"black-forest-labs/flux-1.1-pro\",\n  \"input\": {\n    \"prompt\": \"{{ $json.image_prompt }}\",\n    \"aspect_ratio\": \"3:4\",\n    \"output_format\": \"png\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [976, 160],
+      "id": "replicate-request-id",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.urls.get }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer VOTRE_CLE_API_REPLICATE"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1392, 160],
+      "id": "replicate-poll-id",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.output }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1600, -64],
+      "id": "download-image-id",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1184, 160],
+      "id": "wait-id",
+      "name": "Wait"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "book",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [976, -256],
+      "id": "aggregate-id",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "text-content-id",
+              "name": "text_content",
+              "value": "={{ $('Code in JavaScript').item.json.text_content }}",
+              "type": "string"
+            },
+            {
+              "id": "url-image-id",
+              "name": "url_image",
+              "value": "={{ $('HTTP Request1').item.json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [2336, 160],
+      "id": "edit-fields-id",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Vérifier l'existence du dossier...",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [1856, -64],
+      "id": "ai-agent-id",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "resource": "pdf",
+        "pdfTemplateId": "VOTRE_TEMPLATE_ID_APITEMPLATE",
+        "jsonParameters": true,
+        "download": true,
+        "propertiesJson": "={\n  \"pages\": {{ JSON.stringify($json.book) }}\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.apiTemplateIo",
+      "typeVersion": 1,
+      "position": [1200, -256],
+      "id": "apitemplate-id",
+      "name": "Create a pdf",
+      "credentials": {
+        "apiTemplateIoApi": {
+          "id": "CREDENTIALS_ID_REDACTED",
+          "name": "APITemplate.io Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.gelato.com/v2/order/create",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "GELATO_API_KEY",
+              "value": "VOTRE_CLE_API_GELATO"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"orderReferenceId\": \"Order_{{ $now }}\",\n  \"customerReferenceId\": \"Cust_01\",\n  \"items\": [\n    {\n      \"productUid\": \"VOTRE_PRODUCT_UID\",\n      \"files\": [ { \"url\": \"{{ $json.download_url }}\" } ],\n      \"quantity\": 1\n    }\n  ],\n  \"shippingAddress\": {\n    \"firstName\": \"PRENOM\",\n    \"lastName\": \"NOM\",\n    \"addressLine1\": \"ADRESSE\",\n    \"city\": \"VILLE\",\n    \"postCode\": \"CP\",\n    \"country\": \"PAYS\",\n    \"email\": \"EMAIL_REDACTED\",\n    \"phone\": \"TELEPHONE_REDACTED\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1408, -256],
+      "id": "gelato-id",
+      "name": "Gelato"
+    }
+  ],
+  "connections": {
+    "// ... (Connexions préservées)"
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "INSTANCE_ID_REDACTED"
+  }
+}
